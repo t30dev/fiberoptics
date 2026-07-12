@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Fiber Splice Map</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="favicon-192x192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Top bar -->
+  <div id="topbar">
+    <button id="menuBtn" data-i18n-title="menu_btn_title" title="Μενού">
+      <span></span><span></span><span></span>
+    </button>
+    <div id="brand">
+      <span id="brandMark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+          <circle cx="5" cy="19" r="2.1" fill="currentColor"/>
+          <circle cx="12" cy="13" r="1.6" fill="currentColor" opacity=".75"/>
+          <circle cx="19" cy="5" r="2.4" fill="currentColor"/>
+          <path d="M5 19C8 19 8 13 12 13C15 13 16 5 19 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <h1 data-i18n="app_title">Fiber Splice Map</h1>
+    </div>
+    <div id="topbarActions">
+      <div class="zoom-control" role="group" data-i18n-aria="zoom_aria" aria-label="Ζουμ">
+        <span class="zoom-icon" aria-hidden="true">&#8722;</span>
+        <input type="range" id="zoomSlider" min="40" max="250" step="5" value="100">
+        <span class="zoom-icon" aria-hidden="true">+</span>
+        <span id="zoomValue" class="zoom-value">100%</span>
+      </div>
+      <button id="zoomResetBtn" class="icon-btn" data-i18n-title="zoom_reset_title" title="Επαναφορά προβολής">⤢</button>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="sidebar-section">
+      <h3 data-i18n="settings_heading">Ρυθμίσεις</h3>
+
+      <label class="color-setting-row">
+        <span data-i18n="bg_color_label">Χρώμα φόντου</span>
+        <input type="color" id="bgColorPicker">
+      </label>
+
+      <div class="lang-setting-row">
+        <span data-i18n="language_label">Γλώσσα</span>
+        <button type="button" id="langToggle" class="lang-toggle" aria-label="Language / Γλώσσα">
+          <span class="lang-toggle-track">
+            <span class="lang-toggle-thumb"></span>
+            <span class="lang-toggle-opt lang-toggle-el">ΕΛ</span>
+            <span class="lang-toggle-opt lang-toggle-en">EN</span>
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <button id="addCableBtn" class="primary-btn" data-i18n="add_cable_btn">+ Προσθήκη καλωδίου</button>
+      <button id="addSplitterBtn" class="primary-btn" style="margin-top:6px;" data-i18n="add_splitter_btn">+ Προσθήκη splitter</button>
+    </div>
+
+    <div class="sidebar-section">
+      <h3 data-i18n="cables_heading">Καλώδια</h3>
+      <ul id="cableList"></ul>
+    </div>
+
+    <div class="sidebar-section">
+      <label class="toggle-row">
+        <input type="checkbox" id="toggleFiberNumbers" checked>
+        <span data-i18n="show_fiber_numbers">Εμφάνιση αριθμών ινών</span>
+      </label>
+    </div>
+
+    <div class="sidebar-section">
+      <h3 data-i18n="export_import_heading">Export / Import</h3>
+      <button id="exportImportBtn" class="primary-btn primary-btn-green" data-i18n="export_import_btn">Export / Import…</button>
+      <input type="file" id="importJsonInput" accept="application/json" style="display:none">
+    </div>
+
+    <div class="sidebar-section">
+      <button id="clearAllBtn" class="danger-btn" data-i18n="clear_all_btn">Καθαρισμός όλων</button>
+    </div>
+
+    <!--
+      ΣΗΜΕΙΩΣΗ ΓΙΑ ΤΟΝ ΕΠΟΜΕΝΟ ΕΑΥΤΟ (Claude): κάθε φορά που κάνουμε
+      ΟΠΟΙΑΔΗΠΟΤΕ αλλαγή στο πρόγραμμα (bugfix, νέο feature, refactor),
+      ανέβασε τον αριθμό build εδώ κάτω κατά ένα δέκατο:
+      1.0 -> 1.1 -> 1.2 -> ... -> 1.9 -> 2.0 κ.ο.κ.
+      Απλά άλλαξε το κείμενο μέσα στο #buildVersion.
+    -->
+    <div id="sidebarFooter" class="sidebar-footer">
+      <span class="sidebar-footer-credit">Created by T30dev</span>
+      <span id="buildVersion" class="sidebar-footer-build">build 1.0</span>
+    </div>
+  </div>
+
+  <!-- Canvas -->
+  <div id="canvasWrapper">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+
+  <!-- Overlay -->
+  <div id="overlay" class="hidden"></div>
+
+  <!-- Splice hover tooltip (follows mouse) -->
+  <div id="spliceTooltip" class="splice-tooltip hidden"></div>
+
+  <!-- Modal: Add cable -->
+  <div id="modalAddCable" class="modal hidden">
+    <h2 data-i18n="modal_add_cable_title">Προσθήκη καλωδίου</h2>
+    <label>
+      <span data-i18n="cable_type_label">Τύπος καλωδίου (πλήθος ινών)</span>
+      <select id="newCableType">
+        <option value="12" data-i18n="opt_12">12 ίνες</option>
+        <option value="24" data-i18n="opt_24">24 ίνες</option>
+        <option value="48" data-i18n="opt_48">48 ίνες</option>
+        <option value="72" data-i18n="opt_72">72 ίνες</option>
+        <option value="96" data-i18n="opt_96">96 ίνες</option>
+        <option value="144" data-i18n="opt_144">144 ίνες</option>
+        <option value="12d" data-i18n="opt_12d">12 ίνες (διπλό module 6+6)</option>
+        <option value="custom" data-i18n="opt_custom">Custom καλώδιο</option>
+      </select>
+    </label>
+    <label>
+      <span data-i18n="cable_name_label">Όνομα καλωδίου</span>
+      <input type="text" id="newCableName" data-i18n-placeholder="cable_name_placeholder" placeholder="π.χ. Καλώδιο Α">
+    </label>
+    <div class="modal-actions">
+      <button id="newCableCancel" class="secondary-btn" data-i18n="cancel_btn">Άκυρο</button>
+      <button id="newCableConfirm" class="primary-btn" data-i18n="add_btn">Προσθήκη</button>
+    </div>
+  </div>
+
+  <!-- Modal: Custom cable specs (module count + fibers-per-module) -->
+  <div id="modalCustomCable" class="modal hidden">
+    <h2 data-i18n="modal_custom_cable_title">Custom καλώδιο</h2>
+    <label>
+      <span data-i18n="custom_modules_label">Αριθμός modules</span>
+      <input type="number" id="customCableModules" min="1" max="50" value="1">
+    </label>
+    <label>
+      <span data-i18n="custom_fibers_label">Ίνες ανά module</span>
+      <input type="number" id="customCableFibers" min="1" max="288" value="12">
+    </label>
+    <div class="modal-actions">
+      <button id="customCableCancel" class="secondary-btn" data-i18n="cancel_btn">Άκυρο</button>
+      <button id="customCableConfirm" class="primary-btn" data-i18n="add_btn">Προσθήκη</button>
+    </div>
+  </div>
+
+  <!-- Modal: Add splitter -->
+  <div id="modalAddSplitter" class="modal hidden">
+    <h2 data-i18n="modal_add_splitter_title">Προσθήκη splitter</h2>
+    <label>
+      <span data-i18n="splitter_ratio_label">Λόγος διαχωρισμού (1 είσοδος → Ν έξοδοι)</span>
+      <select id="newSplitterRatio">
+        <option value="2">1/2</option>
+        <option value="4">1/4</option>
+        <option value="8">1/8</option>
+        <option value="16">1/16</option>
+        <option value="32">1/32</option>
+      </select>
+    </label>
+    <label>
+      <span data-i18n="splitter_name_label">Όνομα splitter</span>
+      <input type="text" id="newSplitterName" data-i18n-placeholder="splitter_name_placeholder" placeholder="π.χ. Splitter 1">
+    </label>
+    <div class="modal-actions">
+      <button id="newSplitterCancel" class="secondary-btn" data-i18n="cancel_btn">Άκυρο</button>
+      <button id="newSplitterConfirm" class="primary-btn" data-i18n="add_btn">Προσθήκη</button>
+    </div>
+  </div>
+
+  <!-- Modal: Cable settings -->
+  <div id="modalCableSettings" class="modal hidden">
+    <h2 data-i18n="modal_cable_settings_title">Ρυθμίσεις καλωδίου</h2>
+    <label>
+      <span data-i18n="name_label">Όνομα</span>
+      <input type="text" id="cableRenameInput">
+    </label>
+    <label>
+      <span data-i18n="facing_label">Κατεύθυνση ινών (πριν συνδεθούν)</span>
+      <div id="facingArrows" class="facing-arrows">
+        <button type="button" class="facing-btn" data-facing="top" data-i18n-title="facing_top" title="Πάνω">▲</button>
+        <button type="button" class="facing-btn" data-facing="left" data-i18n-title="facing_left" title="Αριστερά">◀</button>
+        <button type="button" class="facing-btn" data-facing="right" data-i18n-title="facing_right" title="Δεξιά">▶</button>
+        <button type="button" class="facing-btn" data-facing="bottom" data-i18n-title="facing_bottom" title="Κάτω">▼</button>
+      </div>
+    </label>
+    <div id="moduleColorList"></div>
+    <p class="hint" data-i18n="cable_settings_hint">Σύρε το καλώδιο από τον τίτλο του για να το μετακινήσεις. Ένα απλό κλικ (χωρίς μετακίνηση) ανοίγει αυτό το παράθυρο.</p>
+    <div class="modal-actions modal-actions-wrap">
+      <button id="cableSendFibersBtn" class="secondary-btn" data-i18n="send_fibers_btn">Αποστολή ινών…</button>
+      <button id="cableDeleteSplicesBtn" class="danger-btn" data-i18n="delete_splices_btn">Διαγραφή κολλήσεων</button>
+      <button id="cableDeleteBtn" class="danger-btn" data-i18n="delete_cable_btn">Διαγραφή καλωδίου</button>
+    </div>
+    <div class="modal-actions modal-actions-wrap">
+      <button id="cableDuplicateBtn" class="secondary-btn" data-i18n="duplicate_cable_btn">Duplicate cable</button>
+    </div>
+    <div class="modal-actions">
+      <button id="cableSettingsClose" class="secondary-btn" data-i18n="close_btn">Κλείσιμο</button>
+      <button id="cableSettingsSave" class="primary-btn" data-i18n="save_btn">Αποθήκευση</button>
+    </div>
+  </div>
+
+  <!-- Modal: Send fibers -->
+  <div id="modalSendFibers" class="modal hidden">
+    <h2 data-i18n="modal_send_fibers_title">Αποστολή ινών</h2>
+    <label>
+      <span data-i18n="target_cable_label">Καλώδιο προορισμού</span>
+      <select id="sendTargetCable"></select>
+    </label>
+    <p class="hint" data-i18n="send_fibers_hint">Επίλεξε τις ίνες πηγής που θες να συνδεθούν (χρώμα-με-χρώμα) στο καλώδιο προορισμού.</p>
+    <div class="modal-actions" style="justify-content:flex-start;margin-top:0;margin-bottom:10px;">
+      <button id="sendFibersSelectAll" class="secondary-btn" data-i18n="select_all_btn">Επιλογή όλων</button>
+      <button id="sendFibersDeselectAll" class="secondary-btn" data-i18n="deselect_all_btn">Αποεπιλογή όλων</button>
+    </div>
+    <div id="sendFiberChecklist"></div>
+    <div class="modal-actions">
+      <button id="sendFibersCancel" class="secondary-btn" data-i18n="cancel_btn">Άκυρο</button>
+      <button id="sendFibersConfirm" class="primary-btn" data-i18n="splice_selected_btn">Σύνδεση επιλεγμένων</button>
+    </div>
+  </div>
+
+  <!-- Modal: Fiber settings -->
+  <div id="modalFiberSettings" class="modal hidden">
+    <h2 data-i18n="modal_fiber_settings_title">Ρυθμίσεις ίνας</h2>
+    <div id="fiberInfoBox"></div>
+
+    <label class="fiber-color-override-row">
+      <span data-i18n="fiber_color_override_label">Χρώμα ίνας (χειροκίνητα)</span>
+      <span class="fiber-color-override-controls">
+        <input type="color" id="fiberColorOverrideInput">
+        <button type="button" id="fiberColorResetBtn" class="secondary-btn hidden" data-i18n="reset_color_btn">↺ Αρχικό</button>
+      </span>
+    </label>
+
+    <div id="fiberNoSpliceActions">
+      <button id="fiberCreateSpliceBtn" class="secondary-btn" data-i18n="create_splice_btn">Δημιουργία κόλλησης…</button>
+    </div>
+
+    <div id="fiberSpliceActions" class="hidden">
+      <button id="fiberChangeSpliceBtn" class="secondary-btn" data-i18n="change_splice_btn">Αλλαγή κόλλησης…</button>
+      <button id="fiberDeleteSpliceBtn" class="secondary-btn" data-i18n="delete_splice_btn">Διαγραφή κόλλησης</button>
+    </div>
+
+    <button id="fiberPigtailBtn" class="secondary-btn" data-i18n="add_pigtail_btn">Προσθήκη pigtail</button>
+    <button id="fiberDefectedBtn" class="danger-btn" data-i18n="mark_defected_btn">Δήλωση defected</button>
+
+    <div id="fiberSpliceChooser" class="hidden">
+      <hr>
+      <label>
+        <span data-i18n="target_cable_label">Καλώδιο προορισμού</span>
+        <select id="spliceTargetCable"></select>
+      </label>
+      <label>
+        <span data-i18n="target_module_label">Module προορισμού</span>
+        <select id="spliceTargetModule"></select>
+      </label>
+      <label>
+        <span data-i18n="target_fiber_label">Ίνα προορισμού</span>
+        <select id="spliceTargetFiber"></select>
+      </label>
+      <div class="modal-actions">
+        <button id="spliceChooserCancel" class="secondary-btn" data-i18n="cancel_btn">Άκυρο</button>
+        <button id="spliceChooserConfirm" class="primary-btn" data-i18n="confirm_btn">Επιβεβαίωση</button>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="fiberSettingsClose" class="secondary-btn" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+  </div>
+
+  <!-- Modal: Export / Import -->
+  <div id="modalExportImport" class="modal hidden">
+    <h2 data-i18n="modal_export_import_title">Export / Import</h2>
+    <div class="modal-actions modal-actions-stack">
+      <button id="exportPngBtn" class="secondary-btn" data-i18n="export_png_btn">Export PNG</button>
+      <button id="exportSvgBtn" class="secondary-btn" data-i18n="export_svg_btn">Export SVG</button>
+      <button id="shareSvgBtn" class="secondary-btn" data-i18n="share_svg_btn">Μοιρασμός SVG (κινητό)</button>
+      <button id="exportJsonBtn" class="secondary-btn" data-i18n="export_json_btn">Export JSON</button>
+      <button id="importJsonBtn" class="secondary-btn" data-i18n="import_json_btn">Import JSON</button>
+    </div>
+    <div class="modal-actions">
+      <button id="exportImportClose" class="secondary-btn" data-i18n="close_btn">Κλείσιμο</button>
+    </div>
+  </div>
+
+  <script src="js/00-i18n.js"></script>
+  <script src="js/01-constants.js"></script>
+  <script src="js/02-state.js"></script>
+  <script src="js/03-model.js"></script>
+  <script src="js/04-render.js"></script>
+  <script src="js/05-modal-add-cable.js"></script>
+  <script src="js/06-modal-cable-settings.js"></script>
+  <script src="js/07-modal-send-fibers.js"></script>
+  <script src="js/08-modal-fiber-settings.js"></script>
+  <script src="js/09-topbar-sidebar.js"></script>
+  <script src="js/10-export-import.js"></script>
+  <script src="js/11-init.js"></script>
+</body>
+</html>
